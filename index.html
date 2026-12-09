@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Wizori 3D Builder Mountain</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+    body { overflow: hidden; background: #101622; color: white; user-select: none; }
+    canvas { display: block; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+
+    #top-ui {
+      position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+      text-align: center; pointer-events: none; z-index: 10;
+    }
+    #top-ui h2 { font-size: 20px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
+    #top-ui p { font-size: 13px; color: #b0b8c4; margin-top: 3px; }
+    #lock-pill {
+      display: inline-block; margin-top: 8px; padding: 5px 14px;
+      background: rgba(24, 30, 44, 0.9); border: 1px solid #3a455c;
+      border-radius: 20px; font-size: 13px; font-weight: bold; color: #f5b041;
+    }
+
+    #bottom-panel {
+      position: absolute; bottom: 25px; left: 50%; transform: translateX(-50%);
+      background: rgba(22, 28, 40, 0.95); border: 1px solid #303a4e;
+      padding: 16px 24px; border-radius: 14px; text-align: center;
+      width: 90%; max-width: 460px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); z-index: 10;
+    }
+    #question { font-size: 15px; margin-bottom: 12px; color: #f0f4f8; }
+    .btn-row { display: flex; gap: 10px; justify-content: center; }
+    button {
+      padding: 10px 16px; border: none; border-radius: 8px;
+      font-weight: bold; cursor: pointer; font-size: 14px; transition: 0.2s;
+    }
+    .btn-primary { background: #e85a3c; color: white; }
+    .btn-primary:hover { background: #ff6e4f; }
+    .btn-secondary { background: #2d3748; color: #e2e8f0; }
+    .btn-secondary:hover { background: #4a5568; }
+    #hint { font-size: 12px; color: #8b949e; margin-top: 8px; }
+  </style>
+</head>
+<body>
+
+  <div id="top-ui">
+    <h2>🏆 Certificate</h2>
+    <p>Open the gate, then the final quiz</p>
+    <div id="lock-pill">🔒 0 / 3 Checkpoints</div>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="bottom-panel">
+    <div id="question">Checkpoint 1: Build the smallest working version first?</div>
+    <div class="btn-row" id="buttons">
+      <button class="btn-primary" onclick="answer(true)">Yes, start small!</button>
+      <button class="btn-secondary" onclick="answer(false)">No, build everything at once</button>
+    </div>
+    <div id="hint">🖱️ Drag left or right to rotate the 3D mountain</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    let angle = 0.5;
+    let isDragging = false;
+    let lastX = 0;
+
+    canvas.addEventListener("mousedown", function(e) {
+      isDragging = true;
+      lastX = e.clientX;
+    });
+    window.addEventListener("mouseup", function() { isDragging = false; });
+    window.addEventListener("mousemove", function(e) {
+      if (isDragging) {
+        angle += (e.clientX - lastX) * 0.01;
+        lastX = e.clientX;
+      }
+    });
+
+    // 3D to 2D Isometric Projection
+    function project(x, y, z) {
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const rx = x * cos - z * sin;
+      const rz = x * sin + z * cos;
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2 + 80;
+      return {
+        x: cx + rx,
+        y: cy - y + rz * 0.45,
+        depth: rz
+      };
+    }
+
+    // Checkpoints around the spiral mountain
+    const checkpoints = [
+      { r: 145, h: 35, a: 0.3 },   // Step 1: Base Camp
+      { r: 115, h: 105, a: 2.3 },  // Step 2: Mid Ledge
+      { r: 85, h: 175, a: 4.3 },   // Step 3: High Bridge
+      { r: 20, h: 245, a: 6.0 }    // Step 4: Summit Trophy
+    ];
+
+    let step = 0;
+    let playerPos = { r: checkpoints[0].r, h: checkpoints[0].h, a: checkpoints[0].a };
+    let gateOpen = false;
+
+    const questions = [
+      { q: "Checkpoint 1: Build the smallest working version first?", a: "Yes, start small!", b: "No, build everything at once" },
+      { q: "Checkpoint 2: Save every working step to GitHub?", a: "Yes, commit & push!", b: "No, skip version control" },
+      { q: "Checkpoint 3: Unlock the Summit Gate for the trophy?", a: "Open the Gate!", b: "Stay here" }
+    ];
+
+    function answer(correct) {
+      if (!correct) {
+        document.getElementById("question").innerText = "Try again! Pick the builder mindset answer:";
+        return;
+      }
+      step++;
+      document.getElementById("lock-pill").innerText = step < 3 ? "🔒 " + step + " / 3 Checkpoints" : "🔓 Gate Unlocked! 3 / 3";
+
+      if (step < 3) {
+        document.getElementById("question").innerText = questions[step].q;
+        document.getElementById("buttons").innerHTML =
+          '<button class="btn-primary" onclick="answer(true)">' + questions[step].a + '</button>' +
+          '<button class="btn-secondary" onclick="answer(false)">' + questions[step].b + '</button>';
+      } else {
+        gateOpen = true;
+        document.getElementById("question").innerHTML = "🎉 <strong>Summit Reached!</strong> You unlocked the Certificate!";
+        document.getElementById("buttons").innerHTML = '<button class="btn-primary" onclick="location.reload()">Climb Again</button>';
+      }
+    }
+
+    function drawCylinder(x, y, z, rx, ry, height, topColor, sideColor) {
+      const p = project(x, y, z);
+      ctx.fillStyle = sideColor;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, rx, ry, 0, 0, Math.PI);
+      ctx.lineTo(p.x - rx, p.y - height);
+      ctx.ellipse(p.x, p.y - height, rx, ry, 0, Math.PI, 0, true);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = topColor;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y - height, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,0.15)";
+      ctx.stroke();
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Smooth player movement
+      const target = checkpoints[step];
+      playerPos.r += (target.r - playerPos.r) * 0.06;
+      playerPos.h += (target.h - playerPos.h) * 0.06;
+      playerPos.a += (target.a - playerPos.a) * 0.06;
+
+      // Surrounding floating rock islands
+      const islands = [
+        { x: -240, y: -10, z: 80, s: 32 },
+        { x: 250, y: 10, z: 60, s: 36 },
+        { x: -200, y: -20, z: -150, s: 28 },
+        { x: 220, y: 0, z: -140, s: 30 }
+      ];
+      islands.forEach(function(isl) {
+        drawCylinder(isl.x, isl.y, isl.z, isl.s, isl.s * 0.45, 16, "#cbd2d9", "#7b8794");
+        // Tiny low-poly tree
+        const tp = project(isl.x + 8, isl.y + 16, isl.z);
+        ctx.fillStyle = "#3e8e41";
+        ctx.beginPath();
+        ctx.moveTo(tp.x, tp.y - 24);
+        ctx.lineTo(tp.x - 10, tp.y);
+        ctx.lineTo(tp.x + 10, tp.y);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      // Stepped 3D Mountain Layers (8 tiers)
+      for (let i = 0; i < 8; i++) {
+        const radius = 165 - i * 16;
+        const yBase = i * 28;
+        drawCylinder(0, yBase, 0, radius, radius * 0.45, 28, "#d9e2ec", "#9aa5b1");
+      }
+
+      // Wooden Rope Bridges between checkpoints
+      for (let i = 0; i < checkpoints.length - 1; i++) {
+        const c1 = checkpoints[i];
+        const c2 = checkpoints[i + 1];
+        const p1 = project(Math.cos(c1.a) * c1.r, c1.h, Math.sin(c1.a) * c1.r);
+        const p2 = project(Math.cos(c2.a) * c2.r, c2.h, Math.sin(c2.a) * c2.r);
+
+        ctx.strokeStyle = "#8d5524";
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.quadraticCurveTo((p1.x + p2.x) / 2, (p1.y + p2.y) / 2 + 12, p2.x, p2.y);
+        ctx.stroke();
+      }
+
+      // Green Grass Checkpoint Ledges
+      checkpoints.forEach(function(cp, idx) {
+        if (idx < 3) {
+          const cx = Math.cos(cp.a) * cp.r;
+          const cz = Math.sin(cp.a) * cp.r;
+          drawCylinder(cx, cp.h, cz, 26, 12, 8, "#57a743", "#38761d");
+        }
+      });
+
+      // Summit Golden Trophy
+      const topP = project(0, 224, -10);
+      ctx.fillStyle = "#f5b041";
+      ctx.beginPath();
+      ctx.moveTo(topP.x - 14, topP.y - 28);
+      ctx.lineTo(topP.x + 14, topP.y - 28);
+      ctx.lineTo(topP.x + 6, topP.y - 8);
+      ctx.lineTo(topP.x - 6, topP.y - 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(topP.x - 10, topP.y - 8, 20, 6);
+
+      // Summit Wooden Gate
+      if (!gateOpen) {
+        const gateP = project(0, 224, 24);
+        ctx.fillStyle = "#6f4e37";
+        ctx.fillRect(gateP.x - 18, gateP.y - 32, 36, 32);
+        ctx.strokeStyle = "#3e2723";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(gateP.x - 18, gateP.y - 32, 36, 32);
+      }
+
+      // Player Character & Floating "M You" Pill Badge
+      const px = Math.cos(playerPos.a) * playerPos.r;
+      const pz = Math.sin(playerPos.a) * playerPos.r;
+      const pp = project(px, playerPos.h + 8, pz);
+
+      // Character body
+      ctx.fillStyle = "#e85a3c";
+      ctx.beginPath();
+      ctx.arc(pp.x, pp.y - 10, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffd1b3";
+      ctx.beginPath();
+      ctx.arc(pp.x, pp.y - 22, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Floating White Pill Badge ("M You")
+      const bx = pp.x - 36;
+      const by = pp.y - 62;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.roundRect(bx, by, 72, 26, 13);
+      ctx.fill();
+
+      ctx.fillStyle = "#0969da";
+      ctx.beginPath();
+      ctx.arc(bx + 14, by + 13, 9, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 11px Segoe UI";
+      ctx.fillText("M", bx + 9, by + 17);
+
+      ctx.fillStyle = "#e85a3c";
+      ctx.font = "bold 12px Segoe UI";
+      ctx.fillText("You", bx + 30, by + 17);
+
+      requestAnimationFrame(render);
+    }
+
+    render();
+  </script>
+</body>
+</html>
